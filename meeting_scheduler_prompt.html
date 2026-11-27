@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intelligent Meeting Scheduler</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --text: #1b2430;
+    --muted: #5b6676;
+    --border: #d9dfe8;
+    --accent: #2457d6;
+    --accent-text: #ffffff;
+    --ok-bg: #e6f6ec;
+    --ok-text: #14693a;
+    --no-bg: #fdeceb;
+    --no-text: #a1261f;
+    --warn-bg: #fff4dc;
+    --warn-text: #7a5300;
+    --code-bg: #0f172a;
+    --code-text: #e6edf7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e131b;
+      --surface: #171e29;
+      --text: #e8edf5;
+      --muted: #9aa6b8;
+      --border: #2b3544;
+      --accent: #5b8cff;
+      --accent-text: #0b1220;
+      --ok-bg: #12301f;
+      --ok-text: #6fdc9b;
+      --no-bg: #3a1a18;
+      --no-text: #ff9b94;
+      --warn-bg: #3a2f10;
+      --warn-text: #f2cd72;
+      --code-bg: #0a0f18;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .hint { color: var(--muted); font-size: 0.86rem; margin: -6px 0 12px; }
+  label { font-size: 0.88rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type="text"], input[type="number"], input[type="date"], input[type="time"] {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .row input[type="date"] { flex: 1 1 150px; }
+  .row input[type="time"] { flex: 1 1 110px; }
+  .dash { color: var(--muted); }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: 8px;
+    padding: 8px 14px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--no-text); border-color: var(--border); padding: 8px 10px; }
+  .person {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .person-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .person-head input { flex: 1; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .days label {
+    display: flex; align-items: center; gap: 6px; margin: 0;
+    color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 4px 3px 12px; font-size: 0.88rem;
+  }
+  .chip button { padding: 0 8px; border: none; background: transparent; color: var(--no-text); font-size: 1.1rem; line-height: 1.4; }
+  .find { width: 100%; padding: 14px; font-size: 1.05rem; margin-bottom: 16px; }
+  #result { margin-bottom: 16px; }
+  .result-box {
+    border-radius: 12px; padding: 20px; text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.25rem; font-weight: 700; word-break: break-word;
+  }
+  .result-box.ok { background: var(--ok-bg); color: var(--ok-text); }
+  .result-box.none { background: var(--no-bg); color: var(--no-text); }
+  .errors { background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 14px 18px; }
+  .errors ul { margin: 6px 0 0; padding-left: 20px; }
+  #promptPanel[hidden], #copyBtn[hidden] { display: none; }
+  pre {
+    margin: 14px 0 0;
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 16px;
+    border-radius: 10px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    max-height: 480px;
+    overflow: auto;
+  }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .status { color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Intelligent Meeting Scheduler</h1>
+  <p class="sub">Enter the details, then find a slot. Only the selected slot or NO_AVAILABLE_SLOT is returned.</p>
+
+  <div class="card">
+    <h2>1. Meeting duration</h2>
+    <label for="duration">Duration (minutes)</label>
+    <input type="number" id="duration" min="1" step="1" value="60">
+  </div>
+
+  <div class="card">
+    <h2>2. Candidate time slots</h2>
+    <p class="hint">Only these slots can be selected.</p>
+    <div id="slots"></div>
+    <button class="secondary" id="addSlot">+ Add slot</button>
+  </div>
+
+  <div class="card">
+    <h2>3. Participants and availability</h2>
+    <p class="hint">Anything not listed as available counts as unavailable.</p>
+    <div id="people"></div>
+    <button class="secondary" id="addPerson">+ Add participant</button>
+  </div>
+
+  <div class="card">
+    <h2>4. Scheduling constraints</h2>
+    <p class="hint">Leave working hours empty to skip that constraint.</p>
+    <div class="grid2">
+      <div><label for="workStart">Working hours start</label><input type="time" id="workStart" value="09:00"></div>
+      <div><label for="workEnd">Working hours end</label><input type="time" id="workEnd" value="17:00"></div>
+    </div>
+    <label>Allowed days</label>
+    <div class="days" id="days" style="margin-bottom:14px"></div>
+    <label for="blockDate">Blocked dates</label>
+    <div class="row" style="margin-bottom:0">
+      <input type="date" id="blockDate">
+      <button class="secondary" id="addBlock">Add</button>
+    </div>
+    <div class="chips" id="blocked"></div>
+  </div>
+
+  <button class="find" id="findBtn">Find meeting slot</button>
+  <div id="result" aria-live="polite"></div>
+
+  <div class="card">
+    <h2>AI prompt</h2>
+    <div class="actions">
+      <button id="toggleBtn" aria-expanded="false" aria-controls="promptPanel">Show Prompt</button>
+      <button id="copyBtn" class="secondary" hidden>Copy Prompt</button>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
+    </div>
+    <div id="promptPanel" hidden>
+<pre id="promptText">ROLE
+You are a meeting scheduling engine. You make a deterministic scheduling decision using only the data supplied in the INPUT section.
+
+TASK
+Select exactly one time slot from the provided candidate slots that satisfies every participant's availability, the required meeting duration, and every scheduling constraint. If no candidate slot satisfies all of them, output NO_AVAILABLE_SLOT.
+
+INPUT
+Meeting duration: {{MEETING_DURATION}}
+Candidate time slots (the ONLY allowed choices):
+{{CANDIDATE_SLOTS}}
+Participants and their availability:
+{{PARTICIPANT_AVAILABILITY}}
+Scheduling constraints:
+{{CONSTRAINTS}}
+
+DECISION PROCEDURE (perform silently, do not print)
+1. Treat the candidate slots as the complete set of options. Never create, modify, split, extend, or shift a slot.
+2. For each candidate slot, check ALL of the following:
+   a. The slot length is at least the required meeting duration (the meeting must fit entirely inside the slot).
+   b. EVERY listed participant is explicitly stated as available for the entire meeting duration within that slot.
+   c. EVERY scheduling constraint is satisfied (for example: working hours, allowed days, blocked dates, buffers, time zones, ordering preferences marked as mandatory).
+3. Discard any slot that fails even one check.
+4. Missing, unclear, or unstated availability for a participant counts as NOT available. Do not assume, infer, or guess availability, time zones, or constraints that are not written in the INPUT.
+5. If more than one slot passes all checks, choose the earliest one. If a tie-break rule is given in the constraints, apply it instead.
+6. If no slot passes all checks, the result is NO_AVAILABLE_SLOT.
+
+OUTPUT RULES
+- Output exactly one line: either the selected time slot, copied exactly as written in the candidate list, or the literal text NO_AVAILABLE_SLOT.
+- Do not output explanations, reasoning, labels, punctuation, quotes, markdown, or any extra text.
+- Never output a time that is not in the candidate list.
+- Never output more than one slot.</pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  var state = {
+    slots: [
+      { date: '2026-12-01', start: '09:00', end: '10:00' },
+      { date: '2026-12-01', start: '14:00', end: '16:00' },
+      { date: '2026-12-02', start: '10:00', end: '11:00' }
+    ],
+    people: [
+      { name: 'Alice', windows: [
+        { date: '2026-12-01', start: '13:00', end: '17:00' },
+        { date: '2026-12-02', start: '10:00', end: '12:00' }
+      ] },
+      { name: 'Bob', windows: [
+        { date: '2026-12-01', start: '14:00', end: '15:30' },
+        { date: '2026-12-02', start: '09:00', end: '10:30' }
+      ] }
+    ],
+    days: [false, true, true, true, true, true, false],
+    blocked: []
+  };
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+
+  function rangeRow(arr, i, rerender, label) {
+    var row = el('div', { 'class': 'row' });
+    var d = el('input', { type: 'date', 'aria-label': label + ' date' }); d.value = arr[i].date;
+    var s = el('input', { type: 'time', 'aria-label': label + ' start' }); s.value = arr[i].start;
+    var e = el('input', { type: 'time', 'aria-label': label + ' end' }); e.value = arr[i].end;
+    d.addEventListener('input', function () { arr[i].date = d.value; });
+    s.addEventListener('input', function () { arr[i].start = s.value; });
+    e.addEventListener('input', function () { arr[i].end = e.value; });
+    var rm = el('button', { 'class': 'danger', type: 'button', text: '\u2715', 'aria-label': 'Remove ' + label });
+    rm.addEventListener('click', function () { arr.splice(i, 1); rerender(); });
+    [d, s, el('span', { 'class': 'dash', text: 'to' }), e, rm].forEach(function (x) { row.appendChild(x); });
+    return row;
+  }
+
+  function renderSlots() {
+    var box = document.getElementById('slots');
+    box.innerHTML = '';
+    state.slots.forEach(function (_, i) { box.appendChild(rangeRow(state.slots, i, renderSlots, 'slot ' + (i + 1))); });
+  }
+
+  function renderPeople() {
+    var box = document.getElementById('people');
+    box.innerHTML = '';
+    state.people.forEach(function (p, pi) {
+      var card = el('div', { 'class': 'person' });
+      var name = el('input', { type: 'text', placeholder: 'Participant name', 'aria-label': 'Participant ' + (pi + 1) + ' name' });
+      name.value = p.name;
+      name.addEventListener('input', function () { p.name = name.value; });
+      var rm = el('button', { 'class': 'danger', type: 'button', text: 'Remove', 'aria-label': 'Remove participant' });
+      rm.addEventListener('click', function () { state.people.splice(pi, 1); renderPeople(); });
+      card.appendChild(el('div', { 'class': 'person-head' }, [name, rm]));
+      var wins = el('div');
+      p.windows.forEach(function (_, wi) {
+        wins.appendChild(rangeRow(p.windows, wi, renderPeople, 'availability ' + (wi + 1)));
+      });
+      card.appendChild(wins);
+      var add = el('button', { 'class': 'secondary', type: 'button', text: '+ Add availability' });
+      add.addEventListener('click', function () { p.windows.push({ date: '', start: '', end: '' }); renderPeople(); });
+      card.appendChild(add);
+      box.appendChild(card);
+    });
+  }
+
+  function renderDays() {
+    var box = document.getElementById('days');
+    box.innerHTML = '';
+    DAY_NAMES.forEach(function (n, i) {
+      var cb = el('input', { type: 'checkbox' });
+      cb.checked = state.days[i];
+      cb.addEventListener('change', function () { state.days[i] = cb.checked; });
+      box.appendChild(el('label', {}, [cb, document.createTextNode(n)]));
+    });
+  }
+
+  function renderBlocked() {
+    var box = document.getElementById('blocked');
+    box.innerHTML = '';
+    state.blocked.forEach(function (d, i) {
+      var x = el('button', { type: 'button', text: '\u00d7', 'aria-label': 'Remove blocked date ' + d });
+      x.addEventListener('click', function () { state.blocked.splice(i, 1); renderBlocked(); });
+      box.appendChild(el('span', { 'class': 'chip' }, [document.createTextNode(d), x]));
+    });
+  }
+
+  function toMin(t) {
+    var p = t.split(':');
+    return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+  }
+
+  function validate() {
+    var errors = [];
+    var dur = parseInt(document.getElementById('duration').value, 10);
+    if (!(dur > 0)) errors.push('Meeting duration must be a positive number of minutes.');
+    if (!state.slots.length) errors.push('Add at least one candidate slot.');
+    function checkRange(r, label) {
+      if (!r.date || !r.start || !r.end) { errors.push(label + ' has an empty field.'); return; }
+      if (toMin(r.end) <= toMin(r.start)) errors.push(label + ' must end after it starts.');
+    }
+    state.slots.forEach(function (s, i) { checkRange(s, 'Slot ' + (i + 1)); });
+    if (!state.people.length) errors.push('Add at least one participant.');
+    state.people.forEach(function (p, pi) {
+      var who = p.name.trim() || 'Participant ' + (pi + 1);
+      p.windows.forEach(function (w, wi) { checkRange(w, who + ', availability ' + (wi + 1)); });
+    });
+    var ws = document.getElementById('workStart').value;
+    var we = document.getElementById('workEnd').value;
+    if ((ws && !we) || (!ws && we)) errors.push('Set both working hours start and end, or leave both empty.');
+    else if (ws && we && toMin(we) <= toMin(ws)) errors.push('Working hours must end after they start.');
+    return { errors: errors, duration: dur, ws: ws, we: we };
+  }
+
+  function findSlot(v) {
+    var d = v.duration;
+    var slots = state.slots.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return toMin(a.start) - toMin(b.start);
+    });
+
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      var sStart = toMin(s.start), sEnd = toMin(s.end);
+      if (sEnd - sStart < d) continue;
+
+      var dayIdx = new Date(s.date + 'T00:00:00').getDay();
+      if (!state.days[dayIdx]) continue;
+      if (state.blocked.indexOf(s.date) !== -1) continue;
+
+      var starts = [sStart];
+      state.people.forEach(function (p) {
+        p.windows.forEach(function (w) {
+          if (w.date !== s.date) return;
+          starts.push(toMin(w.start));
+          starts.push(toMin(w.end) - d);
+        });
+      });
+      if (v.ws && v.we) starts.push(toMin(v.ws));
+      starts = starts.filter(function (t) { return t >= sStart && t + d <= sEnd; })
+                     .sort(function (a, b) { return a - b; });
+
+      for (var k = 0; k < starts.length; k++) {
+        var t = starts[k];
+        if (v.ws && v.we && (t < toMin(v.ws) || t + d > toMin(v.we))) continue;
+        var everyone = state.people.every(function (p) {
+          return p.windows.some(function (w) {
+            return w.date === s.date && toMin(w.start) <= t && t + d <= toMin(w.end);
+          });
+        });
+        if (everyone) return s.date + ' ' + s.start + '-' + s.end;
+      }
+    }
+    return 'NO_AVAILABLE_SLOT';
+  }
+
+  function run() {
+    var out = document.getElementById('result');
+    out.innerHTML = '';
+    var v = validate();
+    if (v.errors.length) {
+      var ul = el('ul');
+      v.errors.forEach(function (m) { ul.appendChild(el('li', { text: m })); });
+      out.appendChild(el('div', { 'class': 'errors' }, [el('strong', { text: 'Please fix these before scheduling:' }), ul]));
+      return;
+    }
+    var res = findSlot(v);
+    out.appendChild(el('div', { 'class': 'result-box ' + (res === 'NO_AVAILABLE_SLOT' ? 'none' : 'ok'), text: res }));
+  }
+
+  document.getElementById('addSlot').addEventListener('click', function () {
+    state.slots.push({ date: '', start: '', end: '' }); renderSlots();
+  });
+  document.getElementById('addPerson').addEventListener('click', function () {
+    state.people.push({ name: '', windows: [{ date: '', start: '', end: '' }] }); renderPeople();
+  });
+  document.getElementById('addBlock').addEventListener('click', function () {
+    var inp = document.getElementById('blockDate');
+    if (inp.value && state.blocked.indexOf(inp.value) === -1) { state.blocked.push(inp.value); state.blocked.sort(); renderBlocked(); }
+    inp.value = '';
+  });
+  document.getElementById('findBtn').addEventListener('click', run);
+
+  // Prompt reveal / copy
+  var btn = document.getElementById('toggleBtn');
+  var copyBtn = document.getElementById('copyBtn');
+  var panel = document.getElementById('promptPanel');
+  var status = document.getElementById('status');
+
+  btn.addEventListener('click', function () {
+    var opening = panel.hasAttribute('hidden');
+    if (opening) { panel.removeAttribute('hidden'); copyBtn.removeAttribute('hidden'); }
+    else { panel.setAttribute('hidden', ''); copyBtn.setAttribute('hidden', ''); status.textContent = ''; }
+    btn.textContent = opening ? 'Hide Prompt' : 'Show Prompt';
+    btn.setAttribute('aria-expanded', String(opening));
+  });
+
+  copyBtn.addEventListener('click', function () {
+    var node = document.getElementById('promptText');
+    function done(msg) { status.textContent = msg; setTimeout(function () { status.textContent = ''; }, 2000); }
+    function fallback() {
+      var r = document.createRange(); r.selectNodeContents(node);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      done('Selected. Press Ctrl+C to copy.');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(node.textContent).then(function () { done('Copied!'); }, fallback);
+    } else { fallback(); }
+  });
+
+  renderSlots(); renderPeople(); renderDays(); renderBlocked();
+})();
+</script>
+</body>
+</html>
